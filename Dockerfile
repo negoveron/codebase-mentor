@@ -4,7 +4,7 @@ WORKDIR /app
 
 # tree-sitter necesita gcc para compilar las gramáticas
 RUN apt-get update && apt-get install -y \
-    gcc g++ \
+    gcc g++ curl \
     && rm -rf /var/lib/apt/lists/*
 
 # dependencias primero (capa cacheada)
