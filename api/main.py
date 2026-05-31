@@ -30,7 +30,7 @@ class IndexRequest(BaseModel):
 
 class AskRequest(BaseModel):
     question: str
-    n_results: int = 8
+    n_results: int = 4
 
 def embed(text: str):
     r = requests.post(f"{OLLAMA_URL}/api/embeddings",
@@ -83,8 +83,8 @@ async def ask_code(req: AskRequest):
     r = requests.post(f"{OLLAMA_URL}/api/generate", json={
         "model": CODER_MODEL, "system": SYSTEM_PROMPT,
         "prompt": prompt, "stream": False,
-        "options": {"num_ctx": 8192, "temperature": 0.1}
-    }, timeout=300)
+        "options": {"num_ctx": 4096, "temperature": 0.1}
+    }, timeout=600)
     return {
         "answer": r.json()["response"],
         "sources": [{"file": m['file_path'], "symbol": m['symbol_name'],

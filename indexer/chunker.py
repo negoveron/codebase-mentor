@@ -9,10 +9,10 @@ parser = Parser(PY_LANGUAGE)
 IGNORE = ['venv', '__pycache__', '.git', 'node_modules', '.egg-info', 'dist', 'build']
 
 
-def _get_name(node, source_str: str) -> str:
+def _get_name(node, source: bytes) -> str:
     for child in node.children:
         if child.type == 'identifier':
-            return source_str[child.start_byte:child.end_byte]
+            return source[child.start_byte:child.end_byte].decode('utf-8', errors='replace')
     return 'unknown'
 
 
@@ -24,12 +24,11 @@ def extract_chunks(file_path: Path) -> List[Dict[str, Any]]:
         return []
 
     tree = parser.parse(source)
-    source_str = source.decode('utf-8', errors='replace')
     chunks = []
 
     def visit(node):
         if node.type in ('function_definition', 'class_definition'):
-            text = source_str[node.start_byte:node.end_byte]
+            text = source[node.start_byte:node.end_byte].decode('utf-8', errors='replace')
 
             # ignorar chunks muy cortos o muy largos
             if len(text) < 30 or len(text) > 6000:
@@ -37,7 +36,7 @@ def extract_chunks(file_path: Path) -> List[Dict[str, Any]]:
                     visit(child)
                 return
 
-            name = _get_name(node, source_str)
+            name = _get_name(node, source)
             sym_type = 'function' if node.type == 'function_definition' else 'class'
 
             chunks.append({

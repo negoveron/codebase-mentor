@@ -26,7 +26,13 @@ def get_embedding(text: str) -> List[float]:
 def index_chunks(chunks: List[Dict[str, Any]]) -> Dict:
     """Embeds y carga todos los chunks en ChromaDB."""
     client = chromadb.HttpClient(host=CHROMA_HOST, port=CHROMA_PORT)
-    col = client.get_or_create_collection(
+    # reindex limpio: descartamos la colección previa para no acumular
+    # chunks stale (los IDs cambian cuando cambia symbol_name o el orden).
+    try:
+        client.delete_collection(COLLECTION)
+    except Exception:
+        pass
+    col = client.create_collection(
         name=COLLECTION,
         metadata={"hnsw:space": "cosine"}
     )
