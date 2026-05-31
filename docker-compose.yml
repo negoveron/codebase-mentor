@@ -1,0 +1,25 @@
+services:
+  codebase-mentor:
+    build: .
+    container_name: codebase-mentor
+    ports:
+      - "8090:8090"
+    volumes:
+      # código con hot-reload
+      - .:/app
+      # repos a indexar montados como read-only
+      # dentro del contenedor los verás en /repos/
+      - /data/desarrollo:/repos:ro
+    env_file:
+      - .env
+    networks:
+      - rag-net
+    depends_on: []          # los otros contenedores ya están up
+    restart: unless-stopped
+
+networks:
+  rag-net:
+    external: true
+    # ← nombre exacto de la red de rag-local
+    # verificá con: docker network ls | grep rag
+    name: rag-local_default
