@@ -1,6 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
+from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel
 import chromadb, requests, os
 from dotenv import load_dotenv
@@ -14,7 +15,17 @@ EMBED_MODEL  = os.getenv("EMBED_MODEL",  "nomic-embed-text")
 COLLECTION   = os.getenv("COLLECTION_NAME", "codebase")
 DEFAULT_REPO = os.getenv("DEFAULT_REPO_PATH", "/repos/rag-local")
 
-chroma = chromadb.HttpClient(host=CHROMA_HOST, port=CHROMA_PORT)
+_chroma = None
+
+def get_chroma():
+    global _chroma
+    if _chroma is None:
+        _chroma = chromadb.HttpClient(
+            host=CHROMA_HOST,
+            port=CHROMA_PORT,
+            settings=chromadb.Settings(anonymized_telemetry=False),
+        )
+    return _chroma
 
 SYSTEM_PROMPT = """Eres un asistente experto en análisis de código.
 Respondé en español. Citá archivos y funciones relevantes.
@@ -59,8 +70,9 @@ async def health():
 @app.get("/stats")
 async def stats():
     try:
-        col = chroma.get_collection(COLLECTION)
-        return {"chunks": col.count(), "collection": COLLECTION, "model": CODER_MODEL}
+        col   = await run_in_threadpool(lambda: get_chroma().get_collection(COLLECTION))
+        count = await run_in_threadpool(col.count)
+        return {"chunks": count, "collection": COLLECTION, "model": CODER_MODEL}
     except Exception as e:
         return {"chunks": 0, "collection": COLLECTION, "error": str(e)}
 
@@ -68,12 +80,12 @@ async def stats():
 async def index_repo(req: IndexRequest):
     from indexer.chunker import chunk_repo
     from indexer.indexer import index_chunks
-    chunks = chunk_repo(req.path)
-    return index_chunks(chunks)
+    chunks = await run_in_threadpool(chunk_repo, req.path)
+    return await run_in_threadpool(index_chunks, chunks)
 
 @app.post("/ask-code")
 async def ask_code(req: AskRequest):
-    col     = chroma.get_collection(COLLECTION)
+    col     = get_chroma().get_collection(COLLECTION)
     results = col.query(query_embeddings=[embed(req.question)],
                         n_results=req.n_results)
     docs    = results['documents'][0]

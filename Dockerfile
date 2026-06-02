@@ -17,4 +17,4 @@ COPY . .
 EXPOSE 8090
 
 # --reload para hot-reload durante desarrollo
-CMD ["uvicorn", "api.main:app", "--host", "0.0.0.0", "--port", "8090", "--reload"]
+CMD ["uvicorn", "api.main:app", "--host", "0.0.0.0", "--port", "8090"]

@@ -24,7 +24,7 @@ def get_embedding(text: str) -> List[float]:
 
 
 def index_chunks(chunks: List[Dict[str, Any]]) -> Dict:
-    """Embeds y carga todos los chunks en ChromaDB."""
+    """Embeds y carga todos los chunks en ChromaDB, procesando por batches."""
     client = chromadb.HttpClient(host=CHROMA_HOST, port=CHROMA_PORT)
     # reindex limpio: descartamos la colección previa para no acumular
     # chunks stale (los IDs cambian cuando cambia symbol_name o el orden).
@@ -37,32 +37,35 @@ def index_chunks(chunks: List[Dict[str, Any]]) -> Dict:
         metadata={"hnsw:space": "cosine"}
     )
 
-    ids, embeddings, docs, metas = [], [], [], []
-
-    for i, chunk in enumerate(chunks):
-        chunk_id = (
-            f"{chunk['metadata']['file_path']}"
-            f"::{chunk['metadata']['symbol_name']}"
-            f"::{i}"
-        )
-        print(f"  [{i+1}/{len(chunks)}] {chunk['metadata']['symbol_name']}", flush=True)
-
-        ids.append(chunk_id)
-        embeddings.append(get_embedding(chunk['content']))
-        docs.append(chunk['content'])
-        metas.append(chunk['metadata'])
-
-    # cargar en batches de 50
     BATCH = 50
-    for i in range(0, len(ids), BATCH):
+    total = len(chunks)
+
+    for batch_start in range(0, total, BATCH):
+        batch = chunks[batch_start:batch_start + BATCH]
+        ids, embeddings, docs, metas = [], [], [], []
+
+        for i, chunk in enumerate(batch):
+            global_i = batch_start + i
+            chunk_id = (
+                f"{chunk['metadata']['file_path']}"
+                f"::{chunk['metadata']['symbol_name']}"
+                f"::{global_i}"
+            )
+            print(f"  [{global_i+1}/{total}] {chunk['metadata']['symbol_name']}", flush=True)
+
+            ids.append(chunk_id)
+            embeddings.append(get_embedding(chunk['content']))
+            docs.append(chunk['content'])
+            metas.append(chunk['metadata'])
+
         col.add(
-            ids=ids[i:i+BATCH],
-            embeddings=embeddings[i:i+BATCH],
-            documents=docs[i:i+BATCH],
-            metadatas=metas[i:i+BATCH],
+            ids=ids,
+            embeddings=embeddings,
+            documents=docs,
+            metadatas=metas,
         )
 
-    return {"indexed": len(ids), "collection": COLLECTION}
+    return {"indexed": total, "collection": COLLECTION}
 
 
 if __name__ == "__main__":
